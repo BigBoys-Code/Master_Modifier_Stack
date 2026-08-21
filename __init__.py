@@ -293,6 +293,7 @@ class OBJECT_OT_master_modifier_popup_v80(bpy.types.Operator):
             elif mod.type == 'HOOK':            mod_icon = 'HOOK'
             elif mod.type == 'LAPLACIANDEFORM': mod_icon = 'MOD_MESHDEFORM'
             elif mod.type == 'LATTICE':         mod_icon = 'MOD_LATTICE'
+            elif mod.type == 'MESH_DEFORM':     mod_icon = 'MOD_MESHDEFORM'
             else:                               mod_icon = 'MOD_' + mod.type
 
             try:    row.label(text="", icon=mod_icon)
@@ -1278,6 +1279,76 @@ class OBJECT_OT_master_modifier_popup_v80(bpy.types.Operator):
                     row = main_col.row(align=True)
                     row.prop_search(mod, "vertex_group", obj, "vertex_groups", text="Vertex Group")
                     row.prop(mod, "invert_vertex_group", text="", icon='ARROW_LEFTRIGHT')
+
+                # =====================================================================
+                # === SHRINKWRAP ===
+                # =====================================================================
+                elif mod.type == 'SHRINKWRAP':
+                    main_col.prop(mod, "wrap_method", text="Wrap Method")
+                    main_col.prop(mod, "wrap_mode",   text="Snap Mode")
+
+                    if mod.wrap_method == 'PROJECT':
+                        main_col.prop(mod, "project_limit",  text="Project Limit")
+                        main_col.prop(mod, "subsurf_levels", text="Subdivision Levels")
+                        main_col.separator()
+
+                        main_col.prop(mod, "cull_face", text="Face Cull")
+
+                        row = main_col.row(align=True)
+                        row.use_property_split = False
+                        split = row.split(factor=0.35)
+                        split.label(text="")
+                        right = split.column(align=True)
+                        right.prop(mod, "use_project_x", text="X")
+                        right.prop(mod, "use_project_y", text="Y")
+                        right.prop(mod, "use_project_z", text="Z")
+                        main_col.separator()
+
+                        row = main_col.row(align=True)
+                        row.use_property_split = False
+                        split = row.split(factor=0.35)
+                        split.label(text="")
+                        right = split.column(align=True)
+                        right.prop(mod, "use_negative_direction", text="Negative")
+                        right.prop(mod, "use_positive_direction", text="Positive")
+                        if mod.cull_face != 'OFF':
+                            right.prop(mod, "invert_cull", text="Invert Cull")
+
+                    main_col.separator()
+                    main_col.prop(mod, "target", text="Target")
+                    main_col.separator()
+
+                    row = main_col.row(align=True)
+                    row.prop_search(mod, "vertex_group", obj, "vertex_groups", text="Vertex Group")
+                    row.prop(mod, "invert_vertex_group", text="", icon='ARROW_LEFTRIGHT')
+
+                    main_col.prop(mod, "offset", text="Offset")
+
+                # =====================================================================
+                # === MESH DEFORM ===
+                # =====================================================================
+                elif mod.type == 'MESH_DEFORM':
+                    main_col.prop(mod, "object", text="Object")
+                    main_col.separator()
+
+                    row = main_col.row(align=True)
+                    row.prop_search(mod, "vertex_group", obj, "vertex_groups", text="Vertex Group")
+                    row.prop(mod, "invert_vertex_group", text="", icon='ARROW_LEFTRIGHT')
+                    main_col.separator()
+
+                    main_col.prop(mod, "precision", text="Precision")
+
+                    row = main_col.row(align=True)
+                    row.use_property_split = False
+                    split = row.split(factor=0.35)
+                    split.label(text="")
+                    split.prop(mod, "use_dynamic_bind", text="Dynamic")
+                    main_col.separator()
+
+                    if mod.is_bound:
+                        main_col.operator("object.meshdeform_bind", text="Unbind").modifier = mod.name
+                    else:
+                        main_col.operator("object.meshdeform_bind", text="Bind").modifier = mod.name
 
                 # =====================================================================
                 # === LATTICE ===
