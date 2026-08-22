@@ -63,6 +63,9 @@ class MasterModifierProps(bpy.types.PropertyGroup):
     # HOOK
     hook_show_falloff: bpy.props.BoolProperty(default=False)
 
+    # SIMPLE DEFORM
+    simple_deform_show_restrictions: bpy.props.BoolProperty(default=False)
+
 
 # --- Helper: draw a collapsible sub-panel box ---
 def draw_subpanel(parent_col, wm_prop_owner, prop_name, label):
@@ -294,6 +297,7 @@ class OBJECT_OT_master_modifier_popup_v80(bpy.types.Operator):
             elif mod.type == 'LAPLACIANDEFORM': mod_icon = 'MOD_MESHDEFORM'
             elif mod.type == 'LATTICE':         mod_icon = 'MOD_LATTICE'
             elif mod.type == 'MESH_DEFORM':     mod_icon = 'MOD_MESHDEFORM'
+            elif mod.type == 'SIMPLE_DEFORM':   mod_icon = 'MOD_SIMPLEDEFORM'
             else:                               mod_icon = 'MOD_' + mod.type
 
             try:    row.label(text="", icon=mod_icon)
@@ -1279,6 +1283,57 @@ class OBJECT_OT_master_modifier_popup_v80(bpy.types.Operator):
                     row = main_col.row(align=True)
                     row.prop_search(mod, "vertex_group", obj, "vertex_groups", text="Vertex Group")
                     row.prop(mod, "invert_vertex_group", text="", icon='ARROW_LEFTRIGHT')
+
+                # =====================================================================
+                # === SIMPLE DEFORM ===
+                # =====================================================================
+                elif mod.type == 'SIMPLE_DEFORM':
+                    # Mode toggle buttons
+                    row = main_col.row(align=True)
+                    row.use_property_split = False
+                    row.alignment = 'CENTER'
+                    row.prop(mod, "deform_method", expand=True)
+                    main_col.separator()
+
+                    if mod.deform_method in {'TWIST', 'BEND'}:
+                        main_col.prop(mod, "angle", text="Angle")
+                    else:
+                        main_col.prop(mod, "factor", text="Factor")
+
+                    main_col.prop(mod, "origin", text="Origin")
+
+                    # Axis X Y Z toggle buttons
+                    row = main_col.row(align=True)
+                    row.use_property_split = False
+                    split = row.split(factor=0.35)
+                    split.alignment = 'RIGHT'
+                    split.label(text="Axis")
+                    split.row(align=True).prop(mod, "deform_axis", expand=True)
+                    main_col.separator()
+
+                    # Restrictions collapsible
+                    box, is_open = draw_subpanel(main_col, wm, "simple_deform_show_restrictions", "Restrictions")
+                    if is_open:
+                        col = box.column()
+                        col.use_property_split = True
+                        col.use_property_decorate = False
+                        col.prop(mod, "limits", text="Limits")
+
+                        # Lock Y Z toggle buttons — not shown for Bend
+                        if mod.deform_method != 'BEND':
+                            row = col.row(align=True)
+                            row.use_property_split = False
+                            split = row.split(factor=0.35)
+                            split.alignment = 'RIGHT'
+                            split.label(text="Lock")
+                            right = split.row(align=True)
+                            right.prop(mod, "lock_y", text="Y", toggle=True)
+                            right.prop(mod, "lock_z", text="Z", toggle=True)
+
+                        col.separator()
+                        row = box.row(align=True)
+                        row.prop_search(mod, "vertex_group", obj, "vertex_groups", text="Vertex Group")
+                        row.prop(mod, "invert_vertex_group", text="", icon='ARROW_LEFTRIGHT')
 
                 # =====================================================================
                 # === SHRINKWRAP ===
