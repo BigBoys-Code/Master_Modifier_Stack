@@ -1285,6 +1285,33 @@ class OBJECT_OT_master_modifier_popup_v80(bpy.types.Operator):
                     row.prop(mod, "invert_vertex_group", text="", icon='ARROW_LEFTRIGHT')
 
                 # =====================================================================
+                # === SURFACE DEFORM ===
+                # =====================================================================
+                elif mod.type == 'SURFACE_DEFORM':
+                    main_col.prop(mod, "target",               text="Target")
+                    main_col.prop(mod, "falloff",              text="Interpolation Falloff")
+                    main_col.prop(mod, "strength",             text="Strength")
+                    main_col.separator()
+
+                    row = main_col.row(align=True)
+                    row.prop_search(mod, "vertex_group", obj, "vertex_groups", text="Vertex Group")
+                    row.prop(mod, "invert_vertex_group", text="", icon='ARROW_LEFTRIGHT')
+
+                    row = main_col.row(align=True)
+                    row.use_property_split = False
+                    split = row.split(factor=0.35)
+                    split.label(text="")
+                    split.prop(mod, "use_sparse_bind", text="Sparse Bind")
+                    main_col.separator()
+
+                    row = main_col.row(align=True)
+                    row.enabled = mod.target is not None
+                    if mod.is_bound:
+                        row.operator("object.surfacedeform_bind", text="Unbind").modifier = mod.name
+                    else:
+                        row.operator("object.surfacedeform_bind", text="Bind").modifier = mod.name
+
+                # =====================================================================
                 # === LAPLACIAN SMOOTH ===
                 # =====================================================================
                 elif mod.type == 'LAPLACIANSMOOTH':
