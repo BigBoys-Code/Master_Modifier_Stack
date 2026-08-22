@@ -1285,6 +1285,46 @@ class OBJECT_OT_master_modifier_popup_v80(bpy.types.Operator):
                     row.prop(mod, "invert_vertex_group", text="", icon='ARROW_LEFTRIGHT')
 
                 # =====================================================================
+                # === LAPLACIAN SMOOTH ===
+                # =====================================================================
+                elif mod.type == 'LAPLACIANSMOOTH':
+                    main_col.prop(mod, "iterations", text="Repeat")
+                    main_col.separator()
+
+                    # Axis X Y Z toggle buttons
+                    row = main_col.row(align=True)
+                    row.use_property_split = False
+                    split = row.split(factor=0.35)
+                    split.alignment = 'RIGHT'
+                    split.label(text="Axis")
+                    right = split.row(align=True)
+                    right.prop(mod, "use_x", text="X", toggle=True)
+                    right.prop(mod, "use_y", text="Y", toggle=True)
+                    right.prop(mod, "use_z", text="Z", toggle=True)
+                    main_col.separator()
+
+                    main_col.prop(mod, "lambda_factor", text="Lambda Factor")
+                    main_col.prop(mod, "lambda_border", text="Lambda Border")
+                    main_col.separator()
+
+                    row = main_col.row(align=True)
+                    row.use_property_split = False
+                    split = row.split(factor=0.35)
+                    split.label(text="")
+                    split.prop(mod, "use_volume_preserve", text="Preserve Volume")
+
+                    row = main_col.row(align=True)
+                    row.use_property_split = False
+                    split = row.split(factor=0.35)
+                    split.label(text="")
+                    split.prop(mod, "use_normalized", text="Normalized")
+                    main_col.separator()
+
+                    row = main_col.row(align=True)
+                    row.prop_search(mod, "vertex_group", obj, "vertex_groups", text="Vertex Group")
+                    row.prop(mod, "invert_vertex_group", text="", icon='ARROW_LEFTRIGHT')
+
+                # =====================================================================
                 # === CORRECTIVE SMOOTH ===
                 # =====================================================================
                 elif mod.type == 'CORRECTIVE_SMOOTH':
