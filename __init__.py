@@ -75,6 +75,15 @@ class MasterModifierProps(bpy.types.PropertyGroup):
     wave_show_time: bpy.props.BoolProperty(default=False)
     wave_show_texture: bpy.props.BoolProperty(default=False)
 
+    # NORMAL EDIT
+    normaledit_show_mix: bpy.props.BoolProperty(default=False)
+    normaledit_show_offset: bpy.props.BoolProperty(default=False)
+
+    # SMOOTH BY ANGLE
+    smooth_by_angle_show_manage: bpy.props.BoolProperty(default=False)
+    smooth_by_angle_show_bake: bpy.props.BoolProperty(default=False)
+    smooth_by_angle_show_named_attrs: bpy.props.BoolProperty(default=False)
+
 
 # --- Helper: draw a collapsible sub-panel box ---
 def draw_subpanel(parent_col, wm_prop_owner, prop_name, label):
@@ -1317,6 +1326,118 @@ class OBJECT_OT_master_modifier_popup_v80(bpy.types.Operator):
                     row = main_col.row(align=True)
                     row.prop_search(mod, "vertex_group", obj, "vertex_groups", text="Vertex Group")
                     row.prop(mod, "invert_vertex_group", text="", icon='ARROW_LEFTRIGHT')
+
+                # =====================================================================
+                # === SMOOTH BY ANGLE ===
+                # =====================================================================
+                elif mod.type == 'NODES' and mod.node_group and mod.node_group.name == 'Smooth by Angle':
+                    main_col.separator()
+
+                    # Angle
+                    row = main_col.row(align=True)
+                    row.prop(mod, '["Input_1"]', text="Angle")
+
+                    # Ignore Sharpness
+                    row = main_col.row(align=True)
+                    row.use_property_split = False
+                    split = row.split(factor=0.35)
+                    split.label(text="")
+                    split.prop(mod, '["Socket_1"]', text="Ignore Sharpness")
+                    main_col.separator()
+
+                    # Manage collapsible
+                    box, is_open = draw_subpanel(main_col, wm, "smooth_by_angle_show_manage", "Manage")
+                    if is_open:
+                        # Bake sub-section
+                        box2, is_open2 = draw_subpanel(box.column(), wm, "smooth_by_angle_show_bake", "Bake")
+                        if is_open2:
+                            col = box2.column()
+                            col.use_property_split = True
+                            col.use_property_decorate = False
+                            col.prop(mod, "bake_target",    text="Bake Target")
+                            col.prop(mod, "bake_directory", text="Bake Path")
+
+                        # Named Attributes sub-section
+                        box3, is_open3 = draw_subpanel(box.column(), wm, "smooth_by_angle_show_named_attrs", "Named Attributes")
+                        if is_open3:
+                            col = box3.column()
+                            col.label(text="No named attributes used", icon='INFO')
+
+                # =====================================================================
+                # === WEIGHTED NORMAL ===
+                # =====================================================================
+                elif mod.type == 'WEIGHTED_NORMAL':
+                    main_col.prop(mod, "mode",   text="Weighting Mode")
+                    main_col.prop(mod, "weight", text="Weight")
+                    main_col.prop(mod, "thresh", text="Threshold")
+                    main_col.separator()
+
+                    row = main_col.row(align=True)
+                    row.use_property_split = False
+                    split = row.split(factor=0.35)
+                    split.label(text="")
+                    split.prop(mod, "keep_sharp", text="Keep Sharp")
+
+                    row = main_col.row(align=True)
+                    row.use_property_split = False
+                    split = row.split(factor=0.35)
+                    split.label(text="")
+                    split.prop(mod, "use_face_influence", text="Face Influence")
+                    main_col.separator()
+
+                    row = main_col.row(align=True)
+                    row.prop_search(mod, "vertex_group", obj, "vertex_groups", text="Vertex Group")
+                    row.prop(mod, "invert_vertex_group", text="", icon='ARROW_LEFTRIGHT')
+
+                # =====================================================================
+                # === NORMAL EDIT ===
+                # =====================================================================
+                elif mod.type == 'NORMAL_EDIT':
+                    # Mode toggle buttons
+                    row = main_col.row(align=True)
+                    row.use_property_split = False
+                    row.alignment = 'CENTER'
+                    row.prop(mod, "mode", expand=True)
+                    main_col.separator()
+
+                    main_col.prop(mod, "target", text="Target")
+
+                    row = main_col.row(align=True)
+                    row.use_property_split = False
+                    split = row.split(factor=0.35)
+                    split.label(text="")
+                    sub = split.row(align=True)
+                    sub.active = mod.mode == 'DIRECTIONAL'
+                    sub.prop(mod, "use_direction_parallel", text="Parallel Normals")
+                    main_col.separator()
+
+                    # Mix collapsible
+                    box, is_open = draw_subpanel(main_col, wm, "normaledit_show_mix", "Mix")
+                    if is_open:
+                        col = box.column()
+                        col.use_property_split = True
+                        col.use_property_decorate = False
+                        col.prop(mod, "mix_mode",   text="Mix Mode")
+                        col.prop(mod, "mix_factor", text="Mix Factor")
+                        col.separator()
+                        row = col.row(align=True)
+                        row.prop_search(mod, "vertex_group", obj, "vertex_groups", text="Vertex Group")
+                        row.prop(mod, "invert_vertex_group", text="", icon='ARROW_LEFTRIGHT')
+
+                        row = col.row(align=True)
+                        row.prop(mod, "mix_limit", text="Max Angle")
+                        row.prop(mod, "no_polynors_fix", text="", icon='LOCKED' if mod.no_polynors_fix else 'UNLOCKED')
+
+                    # Offset collapsible — greyed out in Directional mode
+                    box, is_open = draw_subpanel(main_col, wm, "normaledit_show_offset", "Offset")
+                    if is_open:
+                        col = box.column()
+                        col.use_property_split = True
+                        col.use_property_decorate = False
+                        col.enabled = mod.mode == 'RADIAL'
+                        col.prop(mod, "offset", text="Offset X", index=0)
+                        col.prop(mod, "offset", text="Y",        index=1)
+                        col.prop(mod, "offset", text="Z",        index=2)
 
                 # =====================================================================
                 # === WAVE ===
