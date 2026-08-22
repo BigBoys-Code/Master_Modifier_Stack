@@ -1285,44 +1285,70 @@ class OBJECT_OT_master_modifier_popup_v80(bpy.types.Operator):
                 # =====================================================================
                 elif mod.type == 'SHRINKWRAP':
                     main_col.prop(mod, "wrap_method", text="Wrap Method")
-                    main_col.prop(mod, "wrap_mode",   text="Snap Mode")
+                    main_col.separator()
+                    if mod.wrap_method != 'NEAREST_VERTEX':
+                        main_col.prop(mod, "wrap_mode", text="Snap Mode")
+                        main_col.separator()
 
                     if mod.wrap_method == 'PROJECT':
-                        main_col.prop(mod, "project_limit",  text="Project Limit")
+                        main_col.separator()
+                        main_col.prop(mod, "project_limit",  text="Limit")
                         main_col.prop(mod, "subsurf_levels", text="Subdivision Levels")
                         main_col.separator()
 
-                        main_col.prop(mod, "cull_face", text="Face Cull")
-
+                        # Axis X Y Z toggle buttons
                         row = main_col.row(align=True)
                         row.use_property_split = False
                         split = row.split(factor=0.35)
-                        split.label(text="")
-                        right = split.column(align=True)
-                        right.prop(mod, "use_project_x", text="X")
-                        right.prop(mod, "use_project_y", text="Y")
-                        right.prop(mod, "use_project_z", text="Z")
+                        split.alignment = 'RIGHT'
+                        split.label(text="Axis")
+                        right = split.row(align=True)
+                        right.prop(mod, "use_project_x", text="X", toggle=True)
+                        right.prop(mod, "use_project_y", text="Y", toggle=True)
+                        right.prop(mod, "use_project_z", text="Z", toggle=True)
                         main_col.separator()
 
+                        # Negative / Positive
                         row = main_col.row(align=True)
                         row.use_property_split = False
                         split = row.split(factor=0.35)
                         split.label(text="")
-                        right = split.column(align=True)
-                        right.prop(mod, "use_negative_direction", text="Negative")
-                        right.prop(mod, "use_positive_direction", text="Positive")
-                        if mod.cull_face != 'OFF':
-                            right.prop(mod, "invert_cull", text="Invert Cull")
+                        split.prop(mod, "use_negative_direction", text="Negative")
+
+                        row = main_col.row(align=True)
+                        row.use_property_split = False
+                        split = row.split(factor=0.35)
+                        split.label(text="")
+                        split.prop(mod, "use_positive_direction", text="Positive")
+                        main_col.separator()
+
+                        # Face Cull toggle buttons
+                        row = main_col.row(align=True)
+                        row.use_property_split = False
+                        split = row.split(factor=0.35)
+                        split.alignment = 'RIGHT'
+                        split.label(text="Face Cull")
+                        split.row(align=True).prop(mod, "cull_face", expand=True)
+
+                        # Invert Cull — greyed out when Face Cull is Off
+                        row = main_col.row(align=True)
+                        row.use_property_split = False
+                        row.active = mod.cull_face != 'OFF'
+                        split = row.split(factor=0.35)
+                        split.label(text="")
+                        split.prop(mod, "use_invert_cull", text="Invert Cull")
 
                     main_col.separator()
                     main_col.prop(mod, "target", text="Target")
+                    if mod.wrap_method == 'PROJECT':
+                        main_col.prop(mod, "auxiliary_target", text="Auxiliary Target")
+                    main_col.separator()
+                    main_col.prop(mod, "offset", text="Offset")
                     main_col.separator()
 
                     row = main_col.row(align=True)
                     row.prop_search(mod, "vertex_group", obj, "vertex_groups", text="Vertex Group")
                     row.prop(mod, "invert_vertex_group", text="", icon='ARROW_LEFTRIGHT')
-
-                    main_col.prop(mod, "offset", text="Offset")
 
                 # =====================================================================
                 # === MESH DEFORM ===
