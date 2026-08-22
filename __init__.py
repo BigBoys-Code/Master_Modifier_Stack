@@ -66,6 +66,15 @@ class MasterModifierProps(bpy.types.PropertyGroup):
     # SIMPLE DEFORM
     simple_deform_show_restrictions: bpy.props.BoolProperty(default=False)
 
+    # WARP
+    warp_show_falloff: bpy.props.BoolProperty(default=False)
+    warp_show_texture: bpy.props.BoolProperty(default=False)
+
+    # WAVE
+    wave_show_start_position: bpy.props.BoolProperty(default=False)
+    wave_show_time: bpy.props.BoolProperty(default=False)
+    wave_show_texture: bpy.props.BoolProperty(default=False)
+
 
 # --- Helper: draw a collapsible sub-panel box ---
 def draw_subpanel(parent_col, wm_prop_owner, prop_name, label):
@@ -82,6 +91,26 @@ def draw_subpanel(parent_col, wm_prop_owner, prop_name, label):
 # --- 2. Displace New Texture Operator ---
 class OBJECT_OT_displace_new_texture(bpy.types.Operator):
     bl_idname = "object.displace_new_texture"
+    bl_label = "New Texture"
+    bl_options = {'REGISTER', 'UNDO'}
+
+    modifier_name: bpy.props.StringProperty()
+
+    def execute(self, context):
+        obj = context.active_object
+        if not obj:
+            return {'CANCELLED'}
+        mod = obj.modifiers.get(self.modifier_name)
+        if not mod:
+            return {'CANCELLED'}
+        tex = bpy.data.textures.new(name="Texture", type='CLOUDS')
+        mod.texture = tex
+        return {'FINISHED'}
+
+
+# --- 2b. Warp New Texture Operator ---
+class OBJECT_OT_warp_new_texture(bpy.types.Operator):
+    bl_idname = "object.warp_new_texture"
     bl_label = "New Texture"
     bl_options = {'REGISTER', 'UNDO'}
 
@@ -1272,7 +1301,12 @@ class OBJECT_OT_master_modifier_popup_v80(bpy.types.Operator):
                 elif mod.type == 'DISPLACE':
                     row = main_col.row(align=True)
                     row.use_property_split = False
-                    row.template_ID(mod, "texture", new="texture.new")
+                    if mod.texture:
+                        row.template_ID(mod, "texture", new="texture.new")
+                    else:
+                        row.template_ID(mod, "texture")
+                        op = row.operator("object.displace_new_texture", text="New", icon='ADD')
+                        op.modifier_name = mod.name
 
                     main_col.prop(mod, "texture_coords", text="Coordinates")
                     main_col.prop(mod, "direction",      text="Direction")
@@ -1283,6 +1317,147 @@ class OBJECT_OT_master_modifier_popup_v80(bpy.types.Operator):
                     row = main_col.row(align=True)
                     row.prop_search(mod, "vertex_group", obj, "vertex_groups", text="Vertex Group")
                     row.prop(mod, "invert_vertex_group", text="", icon='ARROW_LEFTRIGHT')
+
+                # =====================================================================
+                # === WAVE ===
+                # =====================================================================
+                elif mod.type == 'WAVE':
+                    # Motion X Y toggle buttons
+                    row = main_col.row(align=True)
+                    row.use_property_split = False
+                    split = row.split(factor=0.35)
+                    split.alignment = 'RIGHT'
+                    split.label(text="Motion")
+                    right = split.row(align=True)
+                    right.prop(mod, "use_x", text="X", toggle=True)
+                    right.prop(mod, "use_y", text="Y", toggle=True)
+
+                    row = main_col.row(align=True)
+                    row.use_property_split = False
+                    split = row.split(factor=0.35)
+                    split.label(text="")
+                    split.prop(mod, "use_cyclic", text="Cyclic")
+                    main_col.separator()
+
+                    # Along Normals with X Y Z buttons
+                    row = main_col.row(align=True)
+                    row.use_property_split = False
+                    split = row.split(factor=0.35)
+                    split.alignment = 'RIGHT'
+                    split.label(text="Along Normals")
+                    right = split.row(align=True)
+                    right.prop(mod, "use_normal", text="")
+                    sub = right.row(align=True)
+                    sub.active = mod.use_normal
+                    sub.prop(mod, "use_normal_x", text="X", toggle=True)
+                    sub.prop(mod, "use_normal_y", text="Y", toggle=True)
+                    sub.prop(mod, "use_normal_z", text="Z", toggle=True)
+                    main_col.separator()
+
+                    main_col.prop(mod, "falloff_radius", text="Falloff")
+                    main_col.prop(mod, "height",         text="Height")
+                    main_col.prop(mod, "width",          text="Width")
+                    main_col.prop(mod, "narrowness",     text="Narrowness")
+                    main_col.separator()
+
+                    row = main_col.row(align=True)
+                    row.prop_search(mod, "vertex_group", obj, "vertex_groups", text="Vertex Group")
+                    row.prop(mod, "invert_vertex_group", text="", icon='ARROW_LEFTRIGHT')
+                    main_col.separator()
+
+                    # Start Position collapsible
+                    box, is_open = draw_subpanel(main_col, wm, "wave_show_start_position", "Start Position")
+                    if is_open:
+                        col = box.column()
+                        col.use_property_split = True
+                        col.use_property_decorate = False
+                        col.prop(mod, "start_position_object", text="Object")
+                        col.prop(mod, "start_position_x",      text="Start Position X")
+                        col.prop(mod, "start_position_y",      text="Y")
+
+                    # Time collapsible
+                    box, is_open = draw_subpanel(main_col, wm, "wave_show_time", "Time")
+                    if is_open:
+                        col = box.column()
+                        col.use_property_split = True
+                        col.use_property_decorate = False
+                        col.prop(mod, "time_offset",   text="Offset")
+                        col.prop(mod, "lifetime",      text="Life")
+                        col.prop(mod, "damping_time",  text="Damping")
+                        col.prop(mod, "speed",         text="Speed")
+
+                    # Texture collapsible
+                    box, is_open = draw_subpanel(main_col, wm, "wave_show_texture", "Texture")
+                    if is_open:
+                        row = box.row(align=True)
+                        row.use_property_split = False
+                        if mod.texture:
+                            row.template_ID(mod, "texture", new="texture.new")
+                        else:
+                            row.template_ID(mod, "texture")
+                            op = row.operator("object.displace_new_texture", text="New", icon='ADD')
+                            op.modifier_name = mod.name
+                        col = box.column()
+                        col.use_property_split = True
+                        col.use_property_decorate = False
+                        col.prop(mod, "texture_coords", text="Coordinates")
+                        if mod.texture_coords == 'OBJECT':
+                            col.prop(mod, "texture_coords_object", text="Object")
+                        elif mod.texture_coords == 'UV':
+                            col.prop_search(mod, "uv_layer", obj.data, "uv_layers", text="UV Map")
+
+                # =====================================================================
+                # === WARP ===
+                # =====================================================================
+                elif mod.type == 'WARP':
+                    main_col.prop(mod, "object_from", text="Object From")
+                    main_col.prop(mod, "object_to",   text="Object To")
+
+                    row = main_col.row(align=True)
+                    row.use_property_split = False
+                    split = row.split(factor=0.35)
+                    split.label(text="")
+                    split.prop(mod, "use_volume_preserve", text="Preserve Volume")
+                    main_col.separator()
+
+                    main_col.prop(mod, "strength", text="Strength")
+                    main_col.separator()
+
+                    row = main_col.row(align=True)
+                    row.prop_search(mod, "vertex_group", obj, "vertex_groups", text="Vertex Group")
+                    row.prop(mod, "invert_vertex_group", text="", icon='ARROW_LEFTRIGHT')
+                    main_col.separator()
+
+                    # Falloff collapsible
+                    box, is_open = draw_subpanel(main_col, wm, "warp_show_falloff", "Falloff")
+                    if is_open:
+                        col = box.column()
+                        col.use_property_split = True
+                        col.use_property_decorate = False
+                        col.prop(mod, "falloff_type", text="Type")
+                        col.prop(mod, "falloff_radius", text="Radius")
+                        if mod.falloff_type == 'CURVE':
+                            col.template_curve_mapping(mod, "falloff_curve")
+
+                    # Texture collapsible
+                    box, is_open = draw_subpanel(main_col, wm, "warp_show_texture", "Texture")
+                    if is_open:
+                        col = box.column()
+                        col.use_property_split = True
+                        col.use_property_decorate = False
+                        row = box.row(align=True)
+                        row.use_property_split = False
+                        if mod.texture:
+                            row.template_ID(mod, "texture", new="texture.new")
+                        else:
+                            row.template_ID(mod, "texture")
+                            op = row.operator("object.warp_new_texture", text="New", icon='ADD')
+                            op.modifier_name = mod.name
+                        col.prop(mod, "texture_coords",  text="Coordinates")
+                        if mod.texture_coords == 'OBJECT':
+                            col.prop(mod, "texture_coords_object", text="Object")
+                        elif mod.texture_coords == 'UV':
+                            col.prop_search(mod, "uv_layer", obj.data, "uv_layers", text="UV Map")
 
                 # =====================================================================
                 # === SURFACE DEFORM ===
@@ -1638,6 +1813,7 @@ class OBJECT_OT_master_modifier_popup_v80(bpy.types.Operator):
 def register():
     bpy.utils.register_class(MasterModifierProps)
     bpy.utils.register_class(OBJECT_OT_displace_new_texture)
+    bpy.utils.register_class(OBJECT_OT_warp_new_texture)
     bpy.utils.register_class(OBJECT_OT_modifier_action_v80)
     bpy.utils.register_class(OBJECT_OT_modifier_menu_v80)
     bpy.utils.register_class(OBJECT_OT_master_modifier_popup_v80)
@@ -1654,6 +1830,7 @@ def register():
 def unregister():
     bpy.utils.unregister_class(MasterModifierProps)
     bpy.utils.unregister_class(OBJECT_OT_displace_new_texture)
+    bpy.utils.unregister_class(OBJECT_OT_warp_new_texture)
     bpy.utils.unregister_class(OBJECT_OT_modifier_action_v80)
     bpy.utils.unregister_class(OBJECT_OT_modifier_menu_v80)
     bpy.utils.unregister_class(OBJECT_OT_master_modifier_popup_v80)
