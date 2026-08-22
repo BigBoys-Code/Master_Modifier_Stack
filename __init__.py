@@ -1285,6 +1285,37 @@ class OBJECT_OT_master_modifier_popup_v80(bpy.types.Operator):
                     row.prop(mod, "invert_vertex_group", text="", icon='ARROW_LEFTRIGHT')
 
                 # =====================================================================
+                # === CORRECTIVE SMOOTH ===
+                # =====================================================================
+                elif mod.type == 'CORRECTIVE_SMOOTH':
+                    main_col.prop(mod, "factor",      text="Factor")
+                    main_col.prop(mod, "iterations",  text="Repeat")
+                    main_col.prop(mod, "scale",       text="Scale")
+                    main_col.prop(mod, "smooth_type", text="Smooth Type")
+                    main_col.separator()
+
+                    row = main_col.row(align=True)
+                    row.prop_search(mod, "vertex_group", obj, "vertex_groups", text="Vertex Group")
+                    row.prop(mod, "invert_vertex_group", text="", icon='ARROW_LEFTRIGHT')
+
+                    row = main_col.row(align=True)
+                    row.use_property_split = False
+                    split = row.split(factor=0.35)
+                    split.label(text="")
+                    split.prop(mod, "use_only_smooth", text="Only Smooth")
+
+                    row = main_col.row(align=True)
+                    row.use_property_split = False
+                    split = row.split(factor=0.35)
+                    split.label(text="")
+                    split.prop(mod, "use_pin_boundary", text="Pin Boundaries")
+                    main_col.separator()
+
+                    main_col.prop(mod, "rest_source", text="Rest Source")
+                    if mod.rest_source == 'BIND':
+                        main_col.operator("object.correctivesmooth_bind", text="Unbind" if mod.is_bind else "Bind").modifier = mod.name
+
+                # =====================================================================
                 # === SMOOTH ===
                 # =====================================================================
                 elif mod.type == 'SMOOTH':
