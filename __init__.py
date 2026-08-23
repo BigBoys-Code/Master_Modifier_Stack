@@ -84,6 +84,13 @@ class MasterModifierProps(bpy.types.PropertyGroup):
     smooth_by_angle_show_bake: bpy.props.BoolProperty(default=False)
     smooth_by_angle_show_named_attrs: bpy.props.BoolProperty(default=False)
 
+    # DATA TRANSFER
+    data_transfer_show_vertex: bpy.props.BoolProperty(default=False)
+    data_transfer_show_edge: bpy.props.BoolProperty(default=False)
+    data_transfer_show_face_corner: bpy.props.BoolProperty(default=False)
+    data_transfer_show_face: bpy.props.BoolProperty(default=False)
+    data_transfer_show_topology: bpy.props.BoolProperty(default=False)
+
 
 # --- Helper: draw a collapsible sub-panel box ---
 def draw_subpanel(parent_col, wm_prop_owner, prop_name, label):
@@ -1326,6 +1333,134 @@ class OBJECT_OT_master_modifier_popup_v80(bpy.types.Operator):
                     row = main_col.row(align=True)
                     row.prop_search(mod, "vertex_group", obj, "vertex_groups", text="Vertex Group")
                     row.prop(mod, "invert_vertex_group", text="", icon='ARROW_LEFTRIGHT')
+
+                # =====================================================================
+                # === DATA TRANSFER ===
+                # =====================================================================
+                elif mod.type == 'DATA_TRANSFER':
+                    row = main_col.row(align=True)
+                    row.prop(mod, "object", text="Source")
+                    row.prop(mod, "use_object_transform", text="", icon='ORIENTATION_GLOBAL')
+                    main_col.separator()
+                    main_col.prop(mod, "mix_mode",   text="Mix Mode")
+                    main_col.prop(mod, "mix_factor", text="Mix Factor")
+                    main_col.separator()
+
+                    row = main_col.row(align=True)
+                    row.prop_search(mod, "vertex_group", obj, "vertex_groups", text="Vertex Group")
+                    row.prop(mod, "invert_vertex_group", text="", icon='ARROW_LEFTRIGHT')
+                    main_col.separator()
+
+                    main_col.operator("object.datalayout_transfer", text="Generate Data Layers")
+                    main_col.separator()
+
+                    # Vertex Data
+                    box = main_col.box()
+                    row = box.row(align=True)
+                    row.use_property_split = False
+                    is_open = wm.data_transfer_show_vertex
+                    icon = 'TRIA_DOWN' if is_open else 'RIGHTARROW'
+                    row.prop(wm, "data_transfer_show_vertex", text="", icon=icon, emboss=False)
+                    row.prop(mod, "use_vert_data", text="Vertex Data")
+                    if is_open:
+                        col = box.column()
+                        col.use_property_split = False
+                        col.enabled = mod.use_vert_data
+                        # Toggle buttons for data types
+                        row = col.row(align=True)
+                        row.prop(mod, "data_types_verts", expand=True)
+                        col2 = box.column()
+                        col2.use_property_split = True
+                        col2.use_property_decorate = False
+                        col2.enabled = mod.use_vert_data
+                        col2.prop(mod, "vert_mapping", text="Mapping")
+
+                        # Sub-sections per data type
+                        if mod.use_vert_data and 'VGROUP_WEIGHTS' in mod.data_types_verts:
+                            box2, is_open2 = draw_subpanel(box.column(), wm, "data_transfer_show_vertex", "Vertex Groups")
+                            if is_open2:
+                                col3 = box2.column()
+                                col3.use_property_split = True
+                                col3.use_property_decorate = False
+                                col3.prop(mod, "layers_vgroup_select_src", text="Layer Select")
+                                col3.prop(mod, "layers_vgroup_map",        text="Layer Mapping")
+
+                        if mod.use_vert_data and 'VCOL' in mod.data_types_verts:
+                            box2, is_open2 = draw_subpanel(box.column(), wm, "data_transfer_show_vertex", "Colors")
+                            if is_open2:
+                                col3 = box2.column()
+                                col3.use_property_split = True
+                                col3.use_property_decorate = False
+                                col3.prop(mod, "layers_vcol_select_src", text="Layer Select")
+                                col3.prop(mod, "layers_vcol_map",        text="Layer Mapping")
+
+                    # Edge Data
+                    box = main_col.box()
+                    row = box.row(align=True)
+                    row.use_property_split = False
+                    is_open = wm.data_transfer_show_edge
+                    icon = 'TRIA_DOWN' if is_open else 'RIGHTARROW'
+                    row.prop(wm, "data_transfer_show_edge", text="", icon=icon, emboss=False)
+                    row.prop(mod, "use_edge_data", text="Edge Data")
+                    if is_open:
+                        col = box.column()
+                        col.use_property_split = False
+                        col.enabled = mod.use_edge_data
+                        col.prop(mod, "data_types_edges")
+                        col2 = box.column()
+                        col2.use_property_split = True
+                        col2.use_property_decorate = False
+                        col2.enabled = mod.use_edge_data
+                        col2.prop(mod, "edge_mapping", text="Edge Mapping")
+
+                    # Face Corner Data
+                    box = main_col.box()
+                    row = box.row(align=True)
+                    row.use_property_split = False
+                    is_open = wm.data_transfer_show_face_corner
+                    icon = 'TRIA_DOWN' if is_open else 'RIGHTARROW'
+                    row.prop(wm, "data_transfer_show_face_corner", text="", icon=icon, emboss=False)
+                    row.prop(mod, "use_loop_data", text="Face Corner Data")
+                    if is_open:
+                        col = box.column()
+                        col.use_property_split = False
+                        col.enabled = mod.use_loop_data
+                        col.prop(mod, "data_types_loops")
+                        col2 = box.column()
+                        col2.use_property_split = True
+                        col2.use_property_decorate = False
+                        col2.enabled = mod.use_loop_data
+                        col2.prop(mod, "loop_mapping", text="Face Corner Mapping")
+
+                    # Face Data
+                    box = main_col.box()
+                    row = box.row(align=True)
+                    row.use_property_split = False
+                    is_open = wm.data_transfer_show_face
+                    icon = 'TRIA_DOWN' if is_open else 'RIGHTARROW'
+                    row.prop(wm, "data_transfer_show_face", text="", icon=icon, emboss=False)
+                    row.prop(mod, "use_poly_data", text="Face Data")
+                    if is_open:
+                        col = box.column()
+                        col.use_property_split = False
+                        col.enabled = mod.use_poly_data
+                        col.prop(mod, "data_types_polys")
+                        col2 = box.column()
+                        col2.use_property_split = True
+                        col2.use_property_decorate = False
+                        col2.enabled = mod.use_poly_data
+                        col2.prop(mod, "poly_mapping", text="Face Mapping")
+
+                    # Topology Mapping
+                    box, is_open = draw_subpanel(main_col, wm, "data_transfer_show_topology", "Topology Mapping")
+                    if is_open:
+                        col = box.column()
+                        col.use_property_split = True
+                        col.use_property_decorate = False
+                        col.prop(mod, "use_max_distance", text="Max Distance")
+                        if mod.use_max_distance:
+                            col.prop(mod, "max_distance", text="Distance")
+                        col.prop(mod, "ray_radius", text="Ray Radius")
 
                 # =====================================================================
                 # === SMOOTH BY ANGLE ===
