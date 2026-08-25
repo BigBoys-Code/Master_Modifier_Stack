@@ -1,7 +1,7 @@
 bl_info = {
     "name": "Master Modifier Stack",
     "author": "Your Name",
-    "version": (84, 1),
+    "version": (84, 13),
     "blender": (4, 0, 0),
     "description": "Professional modifier UI with buttons.",
     "category": "Object",
@@ -90,6 +90,10 @@ class MasterModifierProps(bpy.types.PropertyGroup):
     data_transfer_show_face_corner: bpy.props.BoolProperty(default=False)
     data_transfer_show_face: bpy.props.BoolProperty(default=False)
     data_transfer_show_topology: bpy.props.BoolProperty(default=False)
+    data_transfer_show_vgroups: bpy.props.BoolProperty(default=False)
+    data_transfer_show_vcolors: bpy.props.BoolProperty(default=False)
+    data_transfer_show_loop_colors: bpy.props.BoolProperty(default=False)
+    data_transfer_show_loop_uvs: bpy.props.BoolProperty(default=False)
 
 
 # --- Helper: draw a collapsible sub-panel box ---
@@ -1375,24 +1379,26 @@ class OBJECT_OT_master_modifier_popup_v80(bpy.types.Operator):
                         col2.enabled = mod.use_vert_data
                         col2.prop(mod, "vert_mapping", text="Mapping")
 
-                        # Sub-sections per data type
-                        if mod.use_vert_data and 'VGROUP_WEIGHTS' in mod.data_types_verts:
-                            box2, is_open2 = draw_subpanel(box.column(), wm, "data_transfer_show_vertex", "Vertex Groups")
-                            if is_open2:
-                                col3 = box2.column()
-                                col3.use_property_split = True
-                                col3.use_property_decorate = False
-                                col3.prop(mod, "layers_vgroup_select_src", text="Layer Select")
-                                col3.prop(mod, "layers_vgroup_map",        text="Layer Mapping")
+                        # Sub-sections per data type — always visible, collapsible, greyed out until enabled
+                        vgroup_active = 'VGROUP_WEIGHTS' in mod.data_types_verts
+                        box2, is_open2 = draw_subpanel(box.column(), wm, "data_transfer_show_vgroups", "Vertex Groups")
+                        if is_open2:
+                            col3 = box2.column()
+                            col3.use_property_split = True
+                            col3.use_property_decorate = False
+                            col3.enabled = vgroup_active
+                            col3.prop(mod, "layers_vgroup_select_src", text="Layer Select")
+                            col3.prop(mod, "layers_vgroup_select_dst", text="Layer Mapping")
 
-                        if mod.use_vert_data and 'VCOL' in mod.data_types_verts:
-                            box2, is_open2 = draw_subpanel(box.column(), wm, "data_transfer_show_vertex", "Colors")
-                            if is_open2:
-                                col3 = box2.column()
-                                col3.use_property_split = True
-                                col3.use_property_decorate = False
-                                col3.prop(mod, "layers_vcol_select_src", text="Layer Select")
-                                col3.prop(mod, "layers_vcol_map",        text="Layer Mapping")
+                        color_active = any(t in mod.data_types_verts for t in ('COLOR_VERTEX', 'VCOL'))
+                        box2, is_open2 = draw_subpanel(box.column(), wm, "data_transfer_show_vcolors", "Colors")
+                        if is_open2:
+                            col3 = box2.column()
+                            col3.use_property_split = True
+                            col3.use_property_decorate = False
+                            col3.enabled = color_active
+                            col3.prop(mod, "layers_vcol_vert_select_src", text="Layer Select")
+                            col3.prop(mod, "layers_vcol_vert_select_dst", text="Layer Mapping")
 
                     # Edge Data
                     box = main_col.box()
@@ -1406,7 +1412,8 @@ class OBJECT_OT_master_modifier_popup_v80(bpy.types.Operator):
                         col = box.column()
                         col.use_property_split = False
                         col.enabled = mod.use_edge_data
-                        col.prop(mod, "data_types_edges")
+                        row2 = col.row(align=True)
+                        row2.prop(mod, "data_types_edges", expand=True)
                         col2 = box.column()
                         col2.use_property_split = True
                         col2.use_property_decorate = False
@@ -1425,12 +1432,36 @@ class OBJECT_OT_master_modifier_popup_v80(bpy.types.Operator):
                         col = box.column()
                         col.use_property_split = False
                         col.enabled = mod.use_loop_data
-                        col.prop(mod, "data_types_loops")
+                        row2 = col.row(align=True)
+                        row2.prop(mod, "data_types_loops", expand=True)
                         col2 = box.column()
                         col2.use_property_split = True
                         col2.use_property_decorate = False
                         col2.enabled = mod.use_loop_data
                         col2.prop(mod, "loop_mapping", text="Face Corner Mapping")
+
+                        # Colors sub-section — always visible, collapsible, greyed until enabled
+                        loop_color_active = any(t in mod.data_types_loops for t in ('COLOR_CORNER', 'VCOL'))
+                        box2, is_open2 = draw_subpanel(box.column(), wm, "data_transfer_show_loop_colors", "Colors")
+                        if is_open2:
+                            col3 = box2.column()
+                            col3.use_property_split = True
+                            col3.use_property_decorate = False
+                            col3.enabled = loop_color_active
+                            col3.prop(mod, "layers_vcol_loop_select_src", text="Layer Select")
+                            col3.prop(mod, "layers_vcol_loop_select_dst", text="Layer Mapping")
+
+                        # UVs sub-section — always visible, collapsible, greyed until enabled
+                        loop_uv_active = 'UV' in mod.data_types_loops
+                        box2, is_open2 = draw_subpanel(box.column(), wm, "data_transfer_show_loop_uvs", "UVs")
+                        if is_open2:
+                            col3 = box2.column()
+                            col3.use_property_split = True
+                            col3.use_property_decorate = False
+                            col3.enabled = loop_uv_active
+                            col3.prop(mod, "layers_uv_select_src", text="Layer Select")
+                            col3.prop(mod, "layers_uv_select_dst", text="Layer Mapping")
+                            col3.prop(mod, "islands_precision", text="Islands Precision")
 
                     # Face Data
                     box = main_col.box()
@@ -1444,7 +1475,8 @@ class OBJECT_OT_master_modifier_popup_v80(bpy.types.Operator):
                         col = box.column()
                         col.use_property_split = False
                         col.enabled = mod.use_poly_data
-                        col.prop(mod, "data_types_polys")
+                        row2 = col.row(align=True)
+                        row2.prop(mod, "data_types_polys", expand=True)
                         col2 = box.column()
                         col2.use_property_split = True
                         col2.use_property_decorate = False
@@ -1457,10 +1489,17 @@ class OBJECT_OT_master_modifier_popup_v80(bpy.types.Operator):
                         col = box.column()
                         col.use_property_split = True
                         col.use_property_decorate = False
-                        col.prop(mod, "use_max_distance", text="Max Distance")
-                        if mod.use_max_distance:
-                            col.prop(mod, "max_distance", text="Distance")
-                        col.prop(mod, "ray_radius", text="Ray Radius")
+                        split1 = col.split(factor=0.4, align=True)
+                        split1.label(text="Max Distance")
+                        sub = split1.row(align=True)
+                        sub.prop(mod, "use_max_distance", text="")
+                        subsub = sub.row()
+                        subsub.active = mod.use_max_distance
+                        subsub.prop(mod, "max_distance", text="")
+
+                        split2 = col.split(factor=0.4, align=True)
+                        split2.label(text="Ray Radius")
+                        split2.prop(mod, "ray_radius", text="")
 
                 # =====================================================================
                 # === SMOOTH BY ANGLE ===
