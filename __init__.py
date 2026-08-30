@@ -1,7 +1,7 @@
 bl_info = {
     "name": "Master Modifier Stack",
     "author": "Your Name",
-    "version": (84, 13),
+    "version": (85, 1),
     "blender": (4, 0, 0),
     "description": "Professional modifier UI with buttons.",
     "category": "Object",
@@ -94,6 +94,15 @@ class MasterModifierProps(bpy.types.PropertyGroup):
     data_transfer_show_vcolors: bpy.props.BoolProperty(default=False)
     data_transfer_show_loop_colors: bpy.props.BoolProperty(default=False)
     data_transfer_show_loop_uvs: bpy.props.BoolProperty(default=False)
+
+    # MESH CACHE
+    mesh_cache_show_time: bpy.props.BoolProperty(default=False)
+    mesh_cache_show_axis: bpy.props.BoolProperty(default=False)
+
+    # GEOMETRY NODES (generic, any node group)
+    nodes_show_manage: bpy.props.BoolProperty(default=False)
+    nodes_show_bake: bpy.props.BoolProperty(default=False)
+    nodes_show_named_attrs: bpy.props.BoolProperty(default=False)
 
 
 # --- Helper: draw a collapsible sub-panel box ---
@@ -347,6 +356,7 @@ class OBJECT_OT_master_modifier_popup_v80(bpy.types.Operator):
             elif mod.type == 'LATTICE':         mod_icon = 'MOD_LATTICE'
             elif mod.type == 'MESH_DEFORM':     mod_icon = 'MOD_MESHDEFORM'
             elif mod.type == 'SIMPLE_DEFORM':   mod_icon = 'MOD_SIMPLEDEFORM'
+            elif mod.type == 'MESH_CACHE':      mod_icon = 'MOD_MESHDEFORM'
             else:                               mod_icon = 'MOD_' + mod.type
 
             try:    row.label(text="", icon=mod_icon)
@@ -1355,7 +1365,9 @@ class OBJECT_OT_master_modifier_popup_v80(bpy.types.Operator):
                     row.prop(mod, "invert_vertex_group", text="", icon='ARROW_LEFTRIGHT')
                     main_col.separator()
 
-                    main_col.operator("object.datalayout_transfer", text="Generate Data Layers")
+                    op_row = main_col.row()
+                    op_row.operator_context = 'EXEC_DEFAULT'
+                    op_row.operator("object.datalayout_transfer", text="Generate Data Layers")
                     main_col.separator()
 
                     # Vertex Data
@@ -1502,28 +1514,108 @@ class OBJECT_OT_master_modifier_popup_v80(bpy.types.Operator):
                         split2.prop(mod, "ray_radius", text="")
 
                 # =====================================================================
+                # === MESH CACHE ===
+                # =====================================================================
+                elif mod.type == 'MESH_CACHE':
+                    main_col.separator()
+
+                    col = main_col.column()
+                    col.use_property_split = True
+                    col.use_property_decorate = False
+                    col.prop(mod, "cache_format", text="Cache Format")
+                    col.prop(mod, "filepath", text="File Path")
+                    col.separator()
+                    col.prop(mod, "factor", slider=True, text="Factor")
+                    col.prop(mod, "deform_mode", text="Deform Mode")
+                    col.prop(mod, "interpolation", text="Interpolation")
+
+                    main_col.separator()
+                    row = main_col.row(align=True)
+                    row.prop_search(mod, "vertex_group", obj, "vertex_groups", text="Vertex Group")
+                    row.prop(mod, "invert_vertex_group", text="", icon='ARROW_LEFTRIGHT')
+                    main_col.separator()
+
+                    # --- Time Remapping ---
+                    box, is_open = draw_subpanel(main_col, wm, "mesh_cache_show_time", "Time Remapping")
+                    if is_open:
+                        col = box.column()
+                        row2 = col.row(align=True)
+                        row2.prop(mod, "time_mode", expand=True)
+
+                        col.use_property_split = True
+                        col.use_property_decorate = False
+                        col.prop(mod, "play_mode", expand=True)
+
+                        if mod.play_mode == 'SCENE':
+                            col.prop(mod, "frame_start", text="Frame Start")
+                            col.prop(mod, "frame_scale", text="Frame Scale")
+                        else:
+                            if mod.time_mode == 'FRAME':
+                                col.prop(mod, "eval_frame", text="Evaluation Frame")
+                            elif mod.time_mode == 'SECONDS':
+                                col.prop(mod, "eval_time", text="Evaluation Time")
+                            else:
+                                col.prop(mod, "eval_factor", text="Evaluation Factor")
+
+                    # --- Axis Mapping ---
+                    box, is_open = draw_subpanel(main_col, wm, "mesh_cache_show_axis", "Axis Mapping")
+                    if is_open:
+                        col = box.column()
+                        col.use_property_split = True
+                        col.use_property_decorate = False
+
+                        axis_col = col.column(align=True)
+                        if mod.forward_axis == mod.up_axis:
+                            axis_col.alert = True
+                        axis_col.prop(mod, "forward_axis", text="Forward Axis")
+                        axis_col.prop(mod, "up_axis", text="Up Axis")
+
+                        flip_row = col.row(align=True)
+                        flip_row.label(text="Flip Axis")
+                        flip_row.prop(mod, "flip_axis", index=0, text="X", toggle=True)
+                        flip_row.prop(mod, "flip_axis", index=1, text="Y", toggle=True)
+                        flip_row.prop(mod, "flip_axis", index=2, text="Z", toggle=True)
+
+                # =====================================================================
                 # === SMOOTH BY ANGLE ===
                 # =====================================================================
-                elif mod.type == 'NODES' and mod.node_group and mod.node_group.name == 'Smooth by Angle':
+                elif mod.type == 'NODES':
                     main_col.separator()
 
-                    # Angle
-                    row = main_col.row(align=True)
-                    row.prop(mod, '["Input_1"]', text="Angle")
+                    if mod.node_group is None:
+                        main_col.label(text="No node group assigned", icon='ERROR')
+                    else:
+                        # Read whichever inputs THIS node group actually exposes,
+                        # instead of hardcoding one specific node group's socket identifiers.
+                        # This makes the panel work automatically for any Geometry Nodes
+                        # setup — the user's own, or ones made by other addon authors.
+                        col = main_col.column()
+                        col.use_property_split = True
+                        col.use_property_decorate = False
 
-                    # Ignore Sharpness
-                    row = main_col.row(align=True)
-                    row.use_property_split = False
-                    split = row.split(factor=0.35)
-                    split.label(text="")
-                    split.prop(mod, '["Socket_1"]', text="Ignore Sharpness")
+                        for item in mod.node_group.interface.items_tree:
+                            if item.item_type != 'SOCKET':
+                                continue  # Sub-panels inside the node group: flat list for now
+                            if item.in_out != 'INPUT':
+                                continue
+                            if getattr(item, "hide_in_modifier", False):
+                                continue
+                            if item.socket_type == 'NodeSocketGeometry':
+                                continue  # Geometry input isn't an editable widget
+
+                            identifier = item.identifier
+                            try:
+                                col.prop(mod, f'["{identifier}"]', text=item.name)
+                            except TypeError:
+                                col.label(text=f"{item.name} (unsupported input type)")
+
                     main_col.separator()
 
-                    # Manage collapsible
-                    box, is_open = draw_subpanel(main_col, wm, "smooth_by_angle_show_manage", "Manage")
+                    # Manage collapsible — generic to every Geometry Nodes modifier
+                    box, is_open = draw_subpanel(main_col, wm, "nodes_show_manage", "Manage")
                     if is_open:
                         # Bake sub-section
-                        box2, is_open2 = draw_subpanel(box.column(), wm, "smooth_by_angle_show_bake", "Bake")
+                        box2, is_open2 = draw_subpanel(box.column(), wm, "nodes_show_bake", "Bake")
                         if is_open2:
                             col = box2.column()
                             col.use_property_split = True
@@ -1532,7 +1624,7 @@ class OBJECT_OT_master_modifier_popup_v80(bpy.types.Operator):
                             col.prop(mod, "bake_directory", text="Bake Path")
 
                         # Named Attributes sub-section
-                        box3, is_open3 = draw_subpanel(box.column(), wm, "smooth_by_angle_show_named_attrs", "Named Attributes")
+                        box3, is_open3 = draw_subpanel(box.column(), wm, "nodes_show_named_attrs", "Named Attributes")
                         if is_open3:
                             col = box3.column()
                             col.label(text="No named attributes used", icon='INFO')
