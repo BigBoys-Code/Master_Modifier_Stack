@@ -1,7 +1,7 @@
 bl_info = {
     "name": "Master Modifier Stack",
     "author": "Your Name",
-    "version": (85, 1),
+    "version": (85, 2),
     "blender": (4, 0, 0),
     "description": "Professional modifier UI with buttons.",
     "category": "Object",
@@ -409,6 +409,7 @@ class OBJECT_OT_master_modifier_popup_v80(bpy.types.Operator):
                     elif mod.fit_type == 'FIT_CURVE':   main_col.prop(mod, "curve")
                     main_col.separator()
 
+                    # --- Relative Offset ---
                     box = main_col.box()
                     row = box.row(align=True)
                     row.use_property_split = False
@@ -419,9 +420,10 @@ class OBJECT_OT_master_modifier_popup_v80(bpy.types.Operator):
                         col = box.column()
                         col.use_property_split = True
                         col.use_property_decorate = False
-                        col.enabled = mod.use_relative_offset
+                        col.active = mod.use_relative_offset
                         col.prop(mod, "relative_offset_displace", text="Factor")
 
+                    # --- Constant Offset ---
                     box = main_col.box()
                     row = box.row(align=True)
                     row.use_property_split = False
@@ -432,9 +434,10 @@ class OBJECT_OT_master_modifier_popup_v80(bpy.types.Operator):
                         col = box.column()
                         col.use_property_split = True
                         col.use_property_decorate = False
-                        col.enabled = mod.use_constant_offset
+                        col.active = mod.use_constant_offset
                         col.prop(mod, "constant_offset_displace", text="Distance")
 
+                    # --- Object Offset ---
                     box = main_col.box()
                     row = box.row(align=True)
                     row.use_property_split = False
@@ -445,9 +448,10 @@ class OBJECT_OT_master_modifier_popup_v80(bpy.types.Operator):
                         col = box.column()
                         col.use_property_split = True
                         col.use_property_decorate = False
-                        col.enabled = mod.use_object_offset
+                        col.active = mod.use_object_offset
                         col.prop(mod, "offset_object", text="Object")
 
+                    # --- Merge ---
                     box = main_col.box()
                     row = box.row(align=True)
                     row.use_property_split = False
@@ -458,25 +462,27 @@ class OBJECT_OT_master_modifier_popup_v80(bpy.types.Operator):
                         col = box.column()
                         col.use_property_split = True
                         col.use_property_decorate = False
-                        col.enabled = mod.use_merge_vertices
+                        col.active = mod.use_merge_vertices
                         col.prop(mod, "merge_threshold",        text="Distance")
-                        col.prop(mod, "use_merge_vertices_cap", text="First Last")
+                        col.prop(mod, "use_merge_vertices_cap", text="First and Last Copies")
 
+                    # --- UVs ---
                     box, is_open = draw_subpanel(main_col, wm, "array_show_uvs", "UVs")
                     if is_open:
-                        col = box.column()
+                        col = box.column(align=True)
                         col.use_property_split = True
                         col.use_property_decorate = False
-                        col.prop(mod, "offset_u", text="U Offset")
-                        col.prop(mod, "offset_v", text="V Offset")
+                        col.prop(mod, "offset_u", text="Offset U")
+                        col.prop(mod, "offset_v", text="V")
 
+                    # --- Caps ---
                     box, is_open = draw_subpanel(main_col, wm, "array_show_caps", "Caps")
                     if is_open:
                         col = box.column()
                         col.use_property_split = True
                         col.use_property_decorate = False
                         col.prop(mod, "start_cap", text="Cap Start")
-                        col.prop(mod, "end_cap",   text="Cap End")
+                        col.prop(mod, "end_cap",   text="End")
 
                 # =====================================================================
                 # === BEVEL ===
