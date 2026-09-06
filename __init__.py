@@ -1,7 +1,7 @@
 bl_info = {
     "name": "Master Modifier Stack",
     "author": "Your Name",
-    "version": (85, 2),
+    "version": (85, 4),
     "blender": (4, 0, 0),
     "description": "Professional modifier UI with buttons.",
     "category": "Object",
@@ -488,62 +488,106 @@ class OBJECT_OT_master_modifier_popup_v80(bpy.types.Operator):
                 # === BEVEL ===
                 # =====================================================================
                 elif mod.type == 'BEVEL':
+                    edge_bevel = mod.affect != 'VERTICES'
+
                     row = main_col.row(align=True)
                     row.use_property_split = False
-                    row.alignment = 'CENTER'
                     row.prop(mod, "affect", expand=True)
                     main_col.separator()
 
-                    main_col.prop(mod, "offset_type", text="Width Type")
+                    col = main_col.column()
+                    col.use_property_split = True
+                    col.use_property_decorate = False
+                    col.prop(mod, "offset_type")
                     if mod.offset_type == 'PERCENT':
-                        main_col.prop(mod, "width_pct", text="Amount")
+                        col.prop(mod, "width_pct")
                     else:
-                        main_col.prop(mod, "width", text="Amount")
-                    main_col.prop(mod, "segments")
+                        col.prop(mod, "width", text="Amount")
+                    col.prop(mod, "segments")
                     main_col.separator()
-                    main_col.prop(mod, "limit_method", text="Limit Method")
+
+                    col = main_col.column()
+                    col.use_property_split = True
+                    col.use_property_decorate = False
+                    col.prop(mod, "limit_method")
                     if mod.limit_method == 'ANGLE':
-                        main_col.prop(mod, "angle_limit", text="Angle")
+                        col.prop(mod, "angle_limit")
                     elif mod.limit_method == 'WEIGHT':
-                        main_col.prop(mod, "edge_weight", text="Edge Weight")
+                        prop_name = "edge_weight" if edge_bevel else "vertex_weight"
+                        col.prop(mod, prop_name)
                     elif mod.limit_method == 'VGROUP':
                         row = main_col.row(align=True)
                         row.prop_search(mod, "vertex_group", obj, "vertex_groups", text="Vertex Group")
                         row.prop(mod, "invert_vertex_group", text="", icon='ARROW_LEFTRIGHT')
                     main_col.separator()
 
+                    # --- Profile ---
                     box, is_open = draw_subpanel(main_col, wm, "bevel_show_profile", "Profile")
                     if is_open:
                         col = box.column()
+                        row2 = col.row(align=True)
+                        row2.prop(mod, "profile_type", expand=True)
+
                         col.use_property_split = True
                         col.use_property_decorate = False
-                        col.prop(mod, "profile_type", text="Type")
-                        if mod.profile_type == 'SUPERELLIPSE':
-                            col.prop(mod, "profile", text="Shape")
-                        else:
-                            col.template_curveprofile(mod, "custom_profile")
 
+                        if mod.profile_type in ('SUPERELLIPSE', 'CUSTOM'):
+                            row3 = col.row()
+                            if mod.profile_type == 'SUPERELLIPSE':
+                                row3.prop(mod, "profile", slider=True, text="Shape")
+                            else:
+                                sharp_sharp = (mod.miter_inner == 'MITER_SHARP' and mod.miter_outer == 'MITER_SHARP')
+                                row3.active = edge_bevel and not sharp_sharp
+                                row3.prop(mod, "profile", slider=True, text="Miter Shape")
+
+                            if mod.profile_type == 'CUSTOM':
+                                sub = col.column()
+                                sub.use_property_decorate = False
+                                sub.template_curveprofile(mod, "custom_profile")
+
+                    # --- Geometry ---
                     box, is_open = draw_subpanel(main_col, wm, "bevel_show_geometry", "Geometry")
                     if is_open:
                         col = box.column()
                         col.use_property_split = True
                         col.use_property_decorate = False
-                        col.prop(mod, "miter_outer",       text="Miter Outer")
-                        col.prop(mod, "miter_inner",       text="Inner")
-                        col.prop(mod, "vmesh_method",      text="Intersections")
-                        col.prop(mod, "use_clamp_overlap", text="Clamp Overlap")
-                        col.prop(mod, "loop_slide",        text="Loop Slide")
 
+                        row2 = col.row()
+                        row2.active = edge_bevel
+                        row2.prop(mod, "miter_outer", text="Miter Outer")
+                        row2 = col.row()
+                        row2.active = edge_bevel
+                        row2.prop(mod, "miter_inner", text="Inner")
+                        if mod.miter_inner == 'MITER_ARC':
+                            row2 = col.row()
+                            row2.active = edge_bevel
+                            row2.prop(mod, "spread")
+                        col.separator()
+
+                        row2 = col.row()
+                        row2.active = edge_bevel
+                        row2.prop(mod, "vmesh_method", text="Intersections")
+                        col.prop(mod, "use_clamp_overlap")
+                        row2 = col.row()
+                        row2.active = edge_bevel
+                        row2.prop(mod, "loop_slide")
+
+                    # --- Shading ---
                     box, is_open = draw_subpanel(main_col, wm, "bevel_show_shading", "Shading")
                     if is_open:
                         col = box.column()
                         col.use_property_split = True
                         col.use_property_decorate = False
+
                         col.prop(mod, "harden_normals")
-                        col.prop(mod, "mark_seam")
-                        col.prop(mod, "mark_sharp")
-                        col.prop(mod, "material",            text="Material Index")
-                        col.prop(mod, "face_strength_mode",  text="Face Strength")
+
+                        col2 = col.column(align=True, heading="Mark")
+                        col2.active = edge_bevel
+                        col2.prop(mod, "mark_seam", text="Seam")
+                        col2.prop(mod, "mark_sharp", text="Sharp")
+
+                        col.prop(mod, "material")
+                        col.prop(mod, "face_strength_mode")
 
                 # =====================================================================
                 # === BOOLEAN ===
