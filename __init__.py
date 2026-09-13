@@ -1,7 +1,7 @@
 bl_info = {
     "name": "Master Modifier Stack",
     "author": "Your Name",
-    "version": (85, 4),
+    "version": (85, 14),
     "blender": (4, 0, 0),
     "description": "Professional modifier UI with buttons.",
     "category": "Object",
@@ -595,44 +595,46 @@ class OBJECT_OT_master_modifier_popup_v80(bpy.types.Operator):
                 elif mod.type == 'BOOLEAN':
                     row = main_col.row(align=True)
                     row.use_property_split = False
-                    row.alignment = 'CENTER'
                     row.prop(mod, "operation", expand=True)
                     main_col.separator()
 
-                    main_col.prop(mod, "operand_type", text="Operand Type")
+                    col = main_col.column()
+                    col.use_property_split = True
+                    col.use_property_decorate = False
+                    col.prop(mod, "operand_type")
                     if mod.operand_type == 'COLLECTION':
-                        main_col.prop(mod, "collection", text="Collection")
+                        col.prop(mod, "collection")
                     else:
-                        main_col.prop(mod, "object", text="Object")
-                    main_col.separator()
+                        col.prop(mod, "object")
 
-                    row = main_col.row(align=True)
-                    row.use_property_split = False
-                    split = row.split(factor=0.35)
-                    split.alignment = 'RIGHT'
-                    split.label(text="Solver")
-                    split.row(align=True).prop(mod, "solver", expand=True)
+                    row2 = col.row(align=True)
+                    row2.prop(mod, "solver", expand=True)
 
                     box, is_open = draw_subpanel(main_col, wm, "boolean_show_solver_options", "Solver Options")
                     if is_open:
-                        col = box.column()
+                        col = box.column(align=True)
                         col.use_property_split = True
                         col.use_property_decorate = False
-                        if mod.solver == 'FAST':
-                            col.prop(mod, "double_threshold", text="Overlap Threshold")
+                        if mod.solver == 'EXACT':
+                            col.prop(mod, "material_mode", text="Materials")
+                            if mod.operand_type == 'OBJECT':
+                                col.prop(mod, "use_self")
+                            col.prop(mod, "use_hole_tolerant")
+                        elif mod.solver == 'MANIFOLD':
+                            col.prop(mod, "material_mode", text="Materials")
                         else:
-                            if hasattr(mod, "material_mode"):
-                                col.prop(mod, "material_mode", text="Materials")
-                            col.prop(mod, "use_self",          text="Self Intersection")
-                            col.prop(mod, "use_hole_tolerant", text="Hole Tolerant")
+                            col.prop(mod, "double_threshold")
 
                 # =====================================================================
                 # === BUILD ===
                 # =====================================================================
                 elif mod.type == 'BUILD':
-                    main_col.prop(mod, "frame_start",    text="Start Frame")
-                    main_col.prop(mod, "frame_duration", text="Length")
-                    main_col.prop(mod, "use_reverse",    text="Reversed")
+                    col = main_col.column()
+                    col.use_property_split = True
+                    col.use_property_decorate = False
+                    col.prop(mod, "frame_start")
+                    col.prop(mod, "frame_duration")
+                    col.prop(mod, "use_reverse")
                     main_col.separator()
 
                     box = main_col.box()
@@ -640,13 +642,13 @@ class OBJECT_OT_master_modifier_popup_v80(bpy.types.Operator):
                     row.use_property_split = False
                     icon = 'TRIA_DOWN' if wm.build_show_randomize else 'RIGHTARROW'
                     row.prop(wm, "build_show_randomize", text="", icon=icon, emboss=False)
-                    row.prop(mod, "use_random_order", text="Randomize")
+                    row.prop(mod, "use_random_order")
                     if wm.build_show_randomize:
                         col = box.column()
                         col.use_property_split = True
                         col.use_property_decorate = False
-                        col.enabled = mod.use_random_order
-                        col.prop(mod, "seed", text="Seed")
+                        col.active = mod.use_random_order
+                        col.prop(mod, "seed")
 
                 # =====================================================================
                 # === DECIMATE ===
@@ -654,70 +656,55 @@ class OBJECT_OT_master_modifier_popup_v80(bpy.types.Operator):
                 elif mod.type == 'DECIMATE':
                     row = main_col.row(align=True)
                     row.use_property_split = False
-                    row.alignment = 'CENTER'
                     row.prop(mod, "decimate_type", expand=True)
                     main_col.separator()
 
                     if mod.decimate_type == 'COLLAPSE':
-                        main_col.prop(mod, "ratio")
+                        main_col.prop(mod, "ratio", slider=True)
+
+                        row = main_col.row(align=True, heading="Symmetry")
+                        row.use_property_decorate = False
+                        sub = row.row(align=True)
+                        sub.prop(mod, "use_symmetry", text="")
+                        sub2 = sub.row(align=True)
+                        sub2.active = mod.use_symmetry
+                        sub2.prop(mod, "symmetry_axis", expand=True)
+
+                        main_col.prop(mod, "use_collapse_triangulate")
 
                         row = main_col.row(align=True)
-                        row.use_property_split = False
-                        split = row.split(factor=0.35)
-                        split.alignment = 'RIGHT'
-                        split.label(text="Symmetry")
-                        right = split.row(align=True)
-                        right.prop(mod, "use_symmetry", text="")
-                        sub = right.row(align=True)
-                        sub.active = mod.use_symmetry
-                        sub.prop(mod, "symmetry_axis", expand=True)
+                        row.prop_search(mod, "vertex_group", obj, "vertex_groups", text="Vertex Group")
+                        row.prop(mod, "invert_vertex_group", text="", icon='ARROW_LEFTRIGHT')
 
-                        main_col.prop(mod, "use_collapse_triangulate", text="Triangulate")
-
-                        row = main_col.row(align=True)
-                        row.use_property_split = False
-                        split = row.split(factor=0.35)
-                        split.alignment = 'RIGHT'
-                        split.label(text="Vertex Group")
-                        right = split.row(align=True)
-                        right.prop_search(mod, "vertex_group", obj, "vertex_groups", text="")
-                        right.prop(mod, "invert_vertex_group", text="", icon='ARROW_LEFTRIGHT')
-
-                        main_col.prop(mod, "vertex_group_factor", text="Factor")
+                        sub = main_col.row()
+                        sub.active = bool(mod.vertex_group)
+                        sub.prop(mod, "vertex_group_factor")
 
                     elif mod.decimate_type == 'UNSUBDIV':
                         main_col.prop(mod, "iterations")
 
                     elif mod.decimate_type == 'DISSOLVE':
                         main_col.prop(mod, "angle_limit")
-                        main_col.prop(mod, "delimit", expand=True)
-                        main_col.separator()
-                        main_col.prop(mod, "use_dissolve_boundaries", text="All Boundaries")
+                        col = main_col.column()
+                        col.prop(mod, "delimit")
+                        main_col.prop(mod, "use_dissolve_boundaries")
 
                     main_col.separator()
                     if hasattr(mod, "face_count"):
-                        main_col.label(text=f"Face Count: {mod.face_count}", icon='MESH_DATA')
+                        main_col.label(text=f"Face Count: {mod.face_count}")
 
                 # =====================================================================
                 # === EDGE SPLIT ===
                 # =====================================================================
                 elif mod.type == 'EDGE_SPLIT':
-                    row = main_col.row(align=True)
-                    row.use_property_split = False
-                    split = row.split(factor=0.35)
-                    split.alignment = 'RIGHT'
-                    split.label(text="Edge Angle")
-                    right = split.row(align=True)
-                    right.prop(mod, "use_edge_angle", text="")
-                    sub = right.row(align=True)
+                    row = main_col.row(align=True, heading="Edge Angle")
+                    row.use_property_decorate = False
+                    row.prop(mod, "use_edge_angle", text="")
+                    sub = row.row(align=True)
                     sub.active = mod.use_edge_angle
                     sub.prop(mod, "split_angle", text="")
 
-                    row = main_col.row(align=True)
-                    row.use_property_split = False
-                    split = row.split(factor=0.35)
-                    split.label(text="")
-                    split.prop(mod, "use_edge_sharp", text="Sharp Edges")
+                    main_col.prop(mod, "use_edge_sharp", text="Sharp Edges")
 
                 # =====================================================================
                 # === MASK ===
@@ -725,19 +712,19 @@ class OBJECT_OT_master_modifier_popup_v80(bpy.types.Operator):
                 elif mod.type == 'MASK':
                     row = main_col.row(align=True)
                     row.use_property_split = False
-                    row.alignment = 'CENTER'
                     row.prop(mod, "mode", expand=True)
                     main_col.separator()
 
                     if mod.mode == 'ARMATURE':
                         row = main_col.row(align=True)
                         row.prop(mod, "armature")
+                        row.use_property_decorate = False
                         row.prop(mod, "invert_vertex_group", text="", icon='ARROW_LEFTRIGHT')
                     else:
                         row = main_col.row(align=True)
                         row.prop_search(mod, "vertex_group", obj, "vertex_groups", text="Vertex Group")
                         row.prop(mod, "invert_vertex_group", text="", icon='ARROW_LEFTRIGHT')
-                        main_col.prop(mod, "use_smooth", text="Smooth")
+                        main_col.prop(mod, "use_smooth")
 
                     main_col.prop(mod, "threshold")
 
@@ -745,124 +732,103 @@ class OBJECT_OT_master_modifier_popup_v80(bpy.types.Operator):
                 # === MIRROR ===
                 # =====================================================================
                 elif mod.type == 'MIRROR':
-                    def draw_axis_row(layout, label, prop):
-                        row = layout.row(align=True)
-                        row.use_property_split = False
-                        split = row.split(factor=0.35)
-                        split.alignment = 'RIGHT'
-                        split.label(text=label)
-                        r = split.row(align=True)
-                        r.prop(mod, prop, index=0, text="X", toggle=True)
-                        r.prop(mod, prop, index=1, text="Y", toggle=True)
-                        r.prop(mod, prop, index=2, text="Z", toggle=True)
+                    has_bisect = any(mod.use_bisect_axis)
 
-                    draw_axis_row(main_col, "Axis",   "use_axis")
-                    draw_axis_row(main_col, "Bisect", "use_bisect_axis")
-                    draw_axis_row(main_col, "Flip",   "use_bisect_flip_axis")
-                    main_col.separator()
+                    col = main_col.column()
+                    col.use_property_split = True
+                    col.use_property_decorate = False
 
-                    main_col.prop(mod, "mirror_object")
+                    row = col.row(align=True, heading="Axis")
+                    row.prop(mod, "use_axis", index=0, text="X", toggle=True)
+                    row.prop(mod, "use_axis", index=1, text="Y", toggle=True)
+                    row.prop(mod, "use_axis", index=2, text="Z", toggle=True)
 
-                    row = main_col.row(align=True)
-                    row.use_property_split = False
-                    split = row.split(factor=0.35)
-                    split.label(text="")
-                    split.prop(mod, "use_clip", text="Clipping")
+                    row = col.row(align=True, heading="Bisect")
+                    row.prop(mod, "use_bisect_axis", index=0, text="X", toggle=True)
+                    row.prop(mod, "use_bisect_axis", index=1, text="Y", toggle=True)
+                    row.prop(mod, "use_bisect_axis", index=2, text="Z", toggle=True)
 
-                    row = main_col.row(align=True)
-                    row.use_property_split = False
-                    split = row.split(factor=0.35)
-                    split.alignment = 'RIGHT'
-                    split.label(text="Merge")
-                    right = split.row(align=True)
-                    right.prop(mod, "use_mirror_merge", text="")
-                    sub = right.row(align=True)
+                    row = col.row(align=True, heading="Flip")
+                    row.active = has_bisect
+                    row.prop(mod, "use_bisect_flip_axis", index=0, text="X", toggle=True)
+                    row.prop(mod, "use_bisect_flip_axis", index=1, text="Y", toggle=True)
+                    row.prop(mod, "use_bisect_flip_axis", index=2, text="Z", toggle=True)
+
+                    col.separator()
+
+                    col.prop(mod, "mirror_object")
+                    col.prop(mod, "use_clip", text="Clipping")
+
+                    row = col.row(align=True, heading="Merge")
+                    row.prop(mod, "use_mirror_merge", text="")
+                    sub = row.row(align=True)
                     sub.active = mod.use_mirror_merge
                     sub.prop(mod, "merge_threshold", text="")
 
-                    main_col.prop(mod, "bisect_threshold")
-                    main_col.separator()
+                    sub = col.row()
+                    sub.active = has_bisect
+                    sub.prop(mod, "bisect_threshold", text="Bisect Distance")
 
                     box, is_open = draw_subpanel(main_col, wm, "mirror_show_data", "Data")
                     if is_open:
-                        col = box.column()
-                        col.use_property_split = False
+                        col = box.column(align=True)
+                        col.use_property_split = True
+                        col.use_property_decorate = False
 
-                        row = col.row(align=True)
-                        split = row.split(factor=0.35)
-                        split.alignment = 'RIGHT'
-                        split.label(text="Mirror U")
-                        right = split.row(align=True)
-                        right.prop(mod, "use_mirror_u", text="")
-                        sub = right.row(align=True)
+                        row = col.row(align=True, heading="Mirror U")
+                        row.prop(mod, "use_mirror_u", text="")
+                        sub = row.row(align=True)
                         sub.active = mod.use_mirror_u
-                        sub.prop(mod, "mirror_offset_u", text="")
+                        sub.prop(mod, "mirror_offset_u", text="", slider=True)
 
-                        row = col.row(align=True)
-                        split = row.split(factor=0.35)
-                        split.alignment = 'RIGHT'
-                        split.label(text="V")
-                        right = split.row(align=True)
-                        right.prop(mod, "use_mirror_v", text="")
-                        sub = right.row(align=True)
+                        row = col.row(align=True, heading="V")
+                        row.prop(mod, "use_mirror_v", text="")
+                        sub = row.row(align=True)
                         sub.active = mod.use_mirror_v
-                        sub.prop(mod, "mirror_offset_v", text="")
+                        sub.prop(mod, "mirror_offset_v", text="", slider=True)
 
-                        col.separator()
+                        col2 = box.column(align=True)
+                        col2.use_property_split = True
+                        col2.use_property_decorate = False
+                        col2.prop(mod, "offset_u", text="Offset U", slider=True)
+                        col2.prop(mod, "offset_v", text="V", slider=True)
 
-                        row = col.row(align=True)
-                        split = row.split(factor=0.35)
-                        split.alignment = 'RIGHT'
-                        split.label(text="Offset U")
-                        split.prop(mod, "offset_u", text="")
-
-                        row = col.row(align=True)
-                        split = row.split(factor=0.35)
-                        split.alignment = 'RIGHT'
-                        split.label(text="V")
-                        split.prop(mod, "offset_v", text="")
-
-                        col.separator()
-
+                        col3 = box.column()
+                        col3.use_property_split = True
+                        col3.use_property_decorate = False
                         if hasattr(mod, "use_mirror_vertex_groups"):
-                            row = col.row(align=True)
-                            split = row.split(factor=0.35)
-                            split.label(text="")
-                            split.prop(mod, "use_mirror_vertex_groups", text="Vertex Groups")
-
+                            col3.prop(mod, "use_mirror_vertex_groups", text="Vertex Groups")
                         if hasattr(mod, "use_mirror_udim"):
-                            row = col.row(align=True)
-                            split = row.split(factor=0.35)
-                            split.label(text="")
-                            split.prop(mod, "use_mirror_udim", text="Flip UDIM")
+                            col3.prop(mod, "use_mirror_udim", text="Flip UDIM")
 
                 # =====================================================================
                 # === MULTIRES ===
                 # =====================================================================
                 elif mod.type == 'MULTIRES':
-                    main_col.prop(mod, "levels",        text="Levels Viewport")
-                    main_col.prop(mod, "sculpt_levels", text="Sculpt")
-                    main_col.prop(mod, "render_levels", text="Render")
+                    col = main_col.column(align=True)
+                    col.use_property_split = True
+                    col.use_property_decorate = False
+                    col.prop(mod, "levels",        text="Levels Viewport")
+                    col.prop(mod, "sculpt_levels", text="Sculpt")
+                    col.prop(mod, "render_levels", text="Render")
 
-                    row = main_col.row(align=True)
-                    row.use_property_split = False
-                    split = row.split(factor=0.35)
-                    split.label(text="")
-                    sub = split.row(align=True)
-                    sub.active = False
+                    is_sculpt_mode = obj.mode == 'SCULPT'
+                    sub = main_col.row()
+                    sub.use_property_split = True
+                    sub.use_property_decorate = False
+                    sub.active = is_sculpt_mode
                     sub.prop(mod, "use_sculpt_base_mesh", text="Sculpt Base Mesh")
 
-                    row = main_col.row(align=True)
-                    row.use_property_split = False
-                    split = row.split(factor=0.35)
-                    split.label(text="")
-                    split.prop(mod, "show_only_control_edges", text="Optimal Display")
+                    main_col.prop(mod, "show_only_control_edges")
                     main_col.separator()
+
+                    is_edit_mode = obj.mode == 'EDIT'
 
                     box, is_open = draw_subpanel(main_col, wm, "multires_show_subdivision", "Subdivision")
                     if is_open:
                         col = box.column(align=True)
                         col.use_property_split = False
+                        col.enabled = not is_edit_mode
 
                         op = col.operator("object.multires_subdivide", text="Subdivide")
                         op.modifier = mod.name
@@ -884,6 +850,7 @@ class OBJECT_OT_master_modifier_popup_v80(bpy.types.Operator):
                     if is_open:
                         col = box.column(align=True)
                         col.use_property_split = False
+                        col.enabled = not is_edit_mode
                         row = col.row(align=True)
                         row.operator("object.multires_reshape",    text="Reshape").modifier    = mod.name
                         row.operator("object.multires_base_apply", text="Apply Base").modifier = mod.name
@@ -892,29 +859,32 @@ class OBJECT_OT_master_modifier_popup_v80(bpy.types.Operator):
                     if is_open:
                         col = box.column(align=True)
                         col.use_property_split = False
-                        col.operator("object.multires_rebuild_subdiv", text="Rebuild Subdivisions").modifier = mod.name
-                        col.operator("object.multires_external_save",  text="Save External...").modifier     = mod.name
+
+                        if mod.total_levels == 0:
+                            col.operator("object.multires_rebuild_subdiv", text="Rebuild Subdivisions").modifier = mod.name
+
+                        is_external = mod.is_external
+                        if is_external:
+                            col.operator("object.multires_external_pack", text="Pack External").modifier = mod.name
+                            col2 = col.column()
+                            col2.use_property_split = True
+                            col2.use_property_decorate = False
+                            col2.prop(mod, "filepath")
+                        else:
+                            col.operator("object.multires_external_save", text="Save External...").modifier = mod.name
 
                     box, is_open = draw_subpanel(main_col, wm, "multires_show_advanced", "Advanced")
                     if is_open:
+                        has_displacement = mod.total_levels != 0
                         col = box.column()
                         col.use_property_split = True
                         col.use_property_decorate = False
-                        col.prop(mod, "quality",         text="Quality")
-                        col.prop(mod, "uv_smooth",       text="UV Smooth")
-                        col.prop(mod, "boundary_smooth", text="Boundary Smooth")
-
-                        row = col.row(align=True)
-                        row.use_property_split = False
-                        split = row.split(factor=0.35)
-                        split.label(text="")
-                        split.prop(mod, "use_creases", text="Use Creases")
-
-                        row = col.row(align=True)
-                        row.use_property_split = False
-                        split = row.split(factor=0.35)
-                        split.label(text="")
-                        split.prop(mod, "use_custom_normals", text="Use Custom Normals")
+                        col.active = not has_displacement
+                        col.prop(mod, "quality")
+                        col.prop(mod, "uv_smooth")
+                        col.prop(mod, "boundary_smooth")
+                        col.prop(mod, "use_creases")
+                        col.prop(mod, "use_custom_normals")
 
                 # =====================================================================
                 # === SOLIDIFY ===
@@ -1007,104 +977,83 @@ class OBJECT_OT_master_modifier_popup_v80(bpy.types.Operator):
                 elif mod.type == 'REMESH':
                     row = main_col.row(align=True)
                     row.use_property_split = False
-                    row.alignment = 'CENTER'
                     row.prop(mod, "mode", expand=True)
                     main_col.separator()
 
+                    col = main_col.column()
+                    col.use_property_split = True
+                    col.use_property_decorate = False
                     if mod.mode == 'VOXEL':
-                        main_col.prop(mod, "voxel_size",      text="Voxel Size")
-                        main_col.prop(mod, "adaptivity",      text="Adaptivity")
-                        main_col.prop(mod, "use_smooth_shade", text="Smooth Shading")
+                        col.prop(mod, "voxel_size")
+                        col.prop(mod, "adaptivity")
                     else:
-                        main_col.prop(mod, "octree_depth", text="Octree Depth")
-                        main_col.prop(mod, "scale",        text="Scale")
+                        col.prop(mod, "octree_depth")
+                        col.prop(mod, "scale")
 
                         if mod.mode == 'SHARP':
-                            main_col.prop(mod, "sharpness", text="Sharpness")
+                            col.prop(mod, "sharpness")
 
-                        row = main_col.row(align=True)
-                        row.use_property_split = False
-                        split = row.split(factor=0.35)
-                        split.label(text="")
-                        split.prop(mod, "use_remove_disconnected", text="Remove Disconnected")
+                        main_col.prop(mod, "use_remove_disconnected")
+                        main_col.prop(mod, "threshold")
 
-                        row = main_col.row(align=True)
-                        row.use_property_split = False
-                        row.active = mod.use_remove_disconnected
-                        split = row.split(factor=0.35)
-                        split.alignment = 'RIGHT'
-                        split.label(text="Threshold")
-                        split.prop(mod, "threshold", text="")
-
-                        main_col.separator()
-                        main_col.prop(mod, "use_smooth_shade", text="Smooth Shading")
+                    main_col.prop(mod, "use_smooth_shade")
 
                 # =====================================================================
                 # === SCREW ===
                 # =====================================================================
                 elif mod.type == 'SCREW':
-                    main_col.prop(mod, "angle",        text="Angle")
-                    main_col.prop(mod, "screw_offset", text="Screw")
-                    main_col.prop(mod, "iterations",   text="Iterations")
+                    col = main_col.column()
+                    col.use_property_split = True
+                    col.use_property_decorate = False
+                    col.prop(mod, "angle")
+                    row = col.row()
+                    row.active = (mod.object is None) or (not mod.use_object_screw_offset)
+                    row.prop(mod, "screw_offset")
+                    col.prop(mod, "iterations")
                     main_col.separator()
 
-                    row = main_col.row(align=True)
+                    col = main_col.column()
+                    col.use_property_split = True
+                    col.use_property_decorate = False
+                    row = col.row()
                     row.use_property_split = False
-                    split = row.split(factor=0.35)
-                    split.alignment = 'RIGHT'
-                    split.label(text="Axis")
-                    split.row(align=True).prop(mod, "axis", expand=True)
-
-                    main_col.prop(mod, "object", text="Axis Object")
-
-                    row = main_col.row(align=True)
-                    row.use_property_split = False
-                    split = row.split(factor=0.35)
-                    split.label(text="")
-                    sub = split.row(align=True)
+                    row.prop(mod, "axis", expand=True)
+                    col.prop(mod, "object", text="Axis Object")
+                    sub = col.column()
                     sub.active = mod.object is not None
-                    sub.prop(mod, "use_object_screw_offset", text="Object Screw")
+                    sub.prop(mod, "use_object_screw_offset")
                     main_col.separator()
 
-                    main_col.prop(mod, "steps",        text="Steps Viewport")
-                    main_col.prop(mod, "render_steps", text="Render")
+                    col = main_col.column(align=True)
+                    col.use_property_split = True
+                    col.use_property_decorate = False
+                    col.prop(mod, "steps",        text="Steps Viewport")
+                    col.prop(mod, "render_steps", text="Render")
                     main_col.separator()
 
-                    row = main_col.row(align=True)
-                    row.use_property_split = False
-                    split = row.split(factor=0.35)
-                    split.alignment = 'RIGHT'
-                    split.label(text="Merge")
-                    right = split.row(align=True)
-                    right.prop(mod, "use_merge_vertices", text="")
-                    sub = right.row(align=True)
+                    col = main_col.column()
+                    col.use_property_split = True
+                    col.use_property_decorate = False
+                    row = col.row(align=True, heading="Merge")
+                    row.prop(mod, "use_merge_vertices", text="")
+                    sub = row.row(align=True)
                     sub.active = mod.use_merge_vertices
                     sub.prop(mod, "merge_threshold", text="")
                     main_col.separator()
 
-                    row = main_col.row(align=True)
-                    row.use_property_split = False
-                    split = row.split(factor=0.35)
-                    split.alignment = 'RIGHT'
-                    split.label(text="Stretch UVs")
-                    right = split.row(align=True)
-                    right.prop(mod, "use_stretch_u", text="U", toggle=True)
-                    right.prop(mod, "use_stretch_v", text="V", toggle=True)
+                    row = col.row(align=True, heading="Stretch UVs")
+                    row.prop(mod, "use_stretch_u", text="U", toggle=True)
+                    row.prop(mod, "use_stretch_v", text="V", toggle=True)
                     main_col.separator()
 
                     box, is_open = draw_subpanel(main_col, wm, "screw_show_normals", "Normals")
                     if is_open:
                         col = box.column()
-                        col.use_property_split = False
-                        split = col.row(align=True).split(factor=0.35)
-                        split.label(text="")
-                        split.prop(mod, "use_smooth_shade",     text="Smooth Shading")
-                        split = col.row(align=True).split(factor=0.35)
-                        split.label(text="")
-                        split.prop(mod, "use_normal_calculate", text="Calculate Order")
-                        split = col.row(align=True).split(factor=0.35)
-                        split.label(text="")
-                        split.prop(mod, "use_normal_flip",      text="Flip")
+                        col.use_property_split = True
+                        col.use_property_decorate = False
+                        col.prop(mod, "use_smooth_shade")
+                        col.prop(mod, "use_normal_calculate")
+                        col.prop(mod, "use_normal_flip")
 
                 # =====================================================================
                 # === SKIN ===
