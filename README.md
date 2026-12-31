@@ -2,7 +2,7 @@
 
 **A more convenient way to work with modifiers in Blender.**
 
-Master Modifier Stack is a Blender addon designed to simplify modifier workflows by bringing modifier controls directly to your cursor.
+Master Modifier Stack is a Blender addon designed to simplify modifier workflows by bringing modifier controls directly to your cursor by hitting the hotkey Alt+Space.
 
 Instead of constantly navigating between the 3D Viewport and the Properties panel to add modifiers or adjust their settings, Master Modifier Stack provides a convenient interface that allows you to manage your modifiers right where you're working.
 
